@@ -260,6 +260,7 @@ def trace_query(model: PathBSR, direction: str, original_h: str, original_r: str
         )
     programs = relation_programs_reaching_gold(model, h, r, gold, proxies)
     case_scores = rk.score_case_paths(h, r, model.config.topk_proxy)
+    proxy_scores, path_scores = rk.score_case_components(h, r, model.config.topk_proxy)
     candidate_scores = rk._apply_answer_base(case_scores, r)
     final_scores = rk.score(h, r, model.config.topk_proxy)
     prior = rk._answer_prior_prob(r)
@@ -278,6 +279,8 @@ def trace_query(model: PathBSR, direction: str, original_h: str, original_r: str
                 "final_score": float(final_scores[idx]),
                 "candidate_score": float(candidate_scores[idx]),
                 "local_path_proxy_score": float(case_scores[idx]),
+                "proxy_answer_score": float(proxy_scores[idx]),
+                "path_answer_score": float(path_scores[idx]),
                 "frequency_score": float(prior[idx]),
                 "verification_signal": float(rk.verification_value(h, candidate)),
                 "is_gold": candidate == gold,
@@ -307,6 +310,8 @@ def trace_query(model: PathBSR, direction: str, original_h: str, original_r: str
             "final_score": float(final_scores[gold_idx]),
             "candidate_score": float(candidate_scores[gold_idx]),
             "local_path_proxy_score": float(case_scores[gold_idx]),
+            "proxy_answer_score": float(proxy_scores[gold_idx]),
+            "path_answer_score": float(path_scores[gold_idx]),
             "frequency_score": float(prior[gold_idx]),
             "verification_signal": float(rk.verification_value(h, gold)),
         },
@@ -395,20 +400,23 @@ def write_case_markdown(path: Path, cases: list[dict[str, Any]]) -> None:
                 f"- Gold scores: final={case['gold_scores']['final_score']:.6f}, "
                 f"candidate={case['gold_scores']['candidate_score']:.6f}, "
                 f"local={case['gold_scores']['local_path_proxy_score']:.6f}, "
+                f"proxy={case['gold_scores']['proxy_answer_score']:.6f}, "
+                f"path={case['gold_scores']['path_answer_score']:.6f}, "
                 f"freq={case['gold_scores']['frequency_score']:.6f}, "
                 f"verification={case['gold_scores']['verification_signal']:.6f}",
                 f"- Explanation: {case['short_explanation']}",
                 "",
                 "Top-5 candidates:",
                 "",
-                "| rank | candidate | final | candidate | local | freq | verification | gold? |",
-                "|---:|---|---:|---:|---:|---:|---:|---|",
+                "| rank | candidate | final | candidate | local | proxy | path | freq | verification | gold? |",
+                "|---:|---|---:|---:|---:|---:|---:|---:|---:|---|",
             ]
         )
         for rank, candidate in enumerate(case["top5_candidates"], start=1):
             lines.append(
                 f"| {rank} | `{candidate['entity_short']}` | {candidate['final_score']:.6f} | "
                 f"{candidate['candidate_score']:.6f} | {candidate['local_path_proxy_score']:.6f} | "
+                f"{candidate['proxy_answer_score']:.6f} | {candidate['path_answer_score']:.6f} | "
                 f"{candidate['frequency_score']:.6f} | {candidate['verification_signal']:.6f} | "
                 f"{'yes' if candidate['is_gold'] else ''} |"
             )

@@ -6,7 +6,9 @@ These notebooks are interactive front-ends for the cleaned PathBSR workflow.
 - `02_path_count_analysis.ipynb`: inspect path-count buckets and generated figures.
 - `03_cardinality_analysis.ipynb`: inspect relation cardinality buckets and generated figures.
 - `04_router_analysis.ipynb`: per-relation validation-selected router and test-set complementarity analysis.
-- `pathbsr_evaluation_protocol_tables.ipynb`: final evaluation protocol table export.
+- `pathbsr_evaluation_protocol_tables.ipynb`: final evaluation protocol table
+  export, with five core thesis datasets and WN18RR reported separately as a
+  supplementary comparison.
 
 Canonical batch scripts remain in `scripts/`:
 

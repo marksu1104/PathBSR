@@ -69,6 +69,7 @@ PATHBSR_VALID_DETAIL = RUNS / "pathbsr_valid_detail.csv"
 STRUCTURAL_FEATURES = RESULTS / "cache" / "structural_valid_features.csv"
 STRUCTURAL_LONG = RESULTS / "cache" / "structural_valid_long.csv"
 OBSOLETE_RUN_VARIANTS = {"proxy_jaccard", "proxy_tfidf_cosine"}
+MRR_PLOT_SCALE = 100.0
 
 ABLATION_DATASETS = DATASETS
 RUN_VARIANTS: dict[str, dict[str, Any]] = {
@@ -777,14 +778,18 @@ def plot_cardinality(card_rows: list[dict[str, Any]]) -> None:
             vals = []
             for bucket in CARDINALITY_ORDER:
                 match = next((row for row in card_rows if row["dataset"] == dataset and row["bucket"] == bucket and row["model"] == model), None)
-                vals.append(float(match["mrr"]) if match and match.get("mrr") else np.nan)
+                vals.append(
+                    MRR_PLOT_SCALE * float(match["mrr"])
+                    if match and match.get("mrr")
+                    else np.nan
+                )
             ax.bar(x + i * width, vals, width=width, label=model)
         ax.set_title(dataset)
         ax.set_xticks(x + width * (len(available_models) - 1) / 2)
         ax.set_xticklabels(CARDINALITY_ORDER)
         ax.set_xlabel("Relation cardinality")
         ax.grid(True, axis="y", linestyle="--", linewidth=0.6, alpha=0.45)
-    axes[0].set_ylabel("MRR")
+    axes[0].set_ylabel("MRR (×100)")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, -0.08), ncol=len(labels), frameon=False)
     fig.tight_layout(rect=[0, 0.08, 1, 1])
@@ -862,7 +867,7 @@ def plot_few_path_focus(path_rows: list[dict[str, Any]]) -> None:
                 (row for row in few_rows if row["dataset"] == dataset and row["model"] == model),
                 None,
             )
-            vals.append(float(match["mrr"]) if match else np.nan)
+            vals.append(MRR_PLOT_SCALE * float(match["mrr"]) if match else np.nan)
         bars = ax.bar(
             x + offset,
             vals,
@@ -878,16 +883,16 @@ def plot_few_path_focus(path_rows: list[dict[str, Any]]) -> None:
                 if not np.isnan(val):
                     ax.text(
                         bar.get_x() + bar.get_width() / 2,
-                        val + 0.008,
-                        f"{val:.3f}",
+                        val + 0.8,
+                        f"{val:.1f}",
                         ha="center",
                         va="bottom",
                         fontsize=8,
                     )
     ax.set_xticks(x)
     ax.set_xticklabels([f"{dataset}\n({share_by_dataset[dataset]}% queries)" for dataset in datasets])
-    ax.set_ylabel("MRR")
-    ax.set_ylim(0, 0.42)
+    ax.set_ylabel("MRR (×100)")
+    ax.set_ylim(0, 42)
     ax.grid(True, axis="y", linestyle="--", linewidth=0.6, alpha=0.45)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.35), ncol=len(available_models), frameon=False)
     fig.tight_layout(rect=[0, 0.12, 1, 1])
@@ -900,7 +905,7 @@ def plot_few_path_margin(summary_rows: list[dict[str, Any]]) -> None:
     """Plot PathBSR's few-path margin over the strongest non-PathBSR baseline."""
     PATH_COUNT_DIR.mkdir(parents=True, exist_ok=True)
     datasets = [row["Dataset"] for row in summary_rows]
-    deltas = [float(row["delta_vs_best_baseline"]) for row in summary_rows]
+    deltas = [MRR_PLOT_SCALE * float(row["delta_vs_best_baseline"]) for row in summary_rows]
     labels = [f"vs. {row['best_baseline']}" for row in summary_rows]
 
     fig, ax = plt.subplots(figsize=(5.2, 3.2))
@@ -909,14 +914,14 @@ def plot_few_path_margin(summary_rows: list[dict[str, Any]]) -> None:
     ax.axhline(0, color="black", linewidth=0.8)
     ax.set_xticks(x)
     ax.set_xticklabels(datasets)
-    ax.set_ylabel("MRR gain over best baseline")
+    ax.set_ylabel("MRR gain (×100) over best baseline")
     ax.set_xlabel("Few-path validation queries (0-10 training paths)")
     ax.grid(True, axis="y", linestyle="--", linewidth=0.6, alpha=0.45)
     for bar, delta, label in zip(bars, deltas, labels):
         ax.text(
             bar.get_x() + bar.get_width() / 2,
-            delta + (0.002 if delta >= 0 else -0.002),
-            f"{delta:+.3f}\n{label}",
+            delta + (0.2 if delta >= 0 else -0.2),
+            f"{delta:+.2f}\n{label}",
             ha="center",
             va="bottom" if delta >= 0 else "top",
             fontsize=8,

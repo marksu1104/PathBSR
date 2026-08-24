@@ -46,6 +46,7 @@ DATASETS = ["FB15K-237-10", "FB15K-237-20", "FB15K-237-50", "NELL23K", "WD-singe
 BASELINES = ["HoGRN", "ConvE", "TransE", "TuckER"]
 FB_SPLITS = ["FB15K-237-10", "FB15K-237-20", "FB15K-237-50"]
 PAPER_PATHCOUNT_MODELS = ["TransE", "ConvE", "AnyBURL", "HoGRN"]
+MRR_PLOT_SCALE = 100.0
 CAP = 101
 PATH_ORDER = ["0", "1", "2-10", "11-100", ">100"]
 PATH_LABEL = {"0": "0", "1": "1", "2-10": "2--10", "11-100": "11--100", ">100": ">100"}
@@ -237,7 +238,11 @@ def plot_axis(long_df, axis, order, models, title, fname):
     for r in range(nrows):
         row_ds = DATASETS[r * ncols:(r + 1) * ncols]
         m = gp[gp.index.get_level_values("dataset").isin(row_ds)].max()
-        row_ymax[r] = np.ceil(float(m) * 10 + 1) / 10 if np.isfinite(m) else 1.0
+        row_ymax[r] = (
+            MRR_PLOT_SCALE * np.ceil(float(m) * 10 + 1) / 10
+            if np.isfinite(m)
+            else MRR_PLOT_SCALE
+        )
     for i, ds in enumerate(DATASETS):
         ax = axes[i // ncols][i % ncols]
         sub = long_df[(long_df.dataset == ds) & (long_df.model.isin(models))]
@@ -246,14 +251,17 @@ def plot_axis(long_df, axis, order, models, title, fname):
         x = np.arange(len(present))
         w = 0.8 / max(len(models), 1)
         for j, m in enumerate(models):
-            vals = [g[(g[axis] == b) & (g.model == m)]["rr"].mean() for b in present]
+            vals = [
+                MRR_PLOT_SCALE * g[(g[axis] == b) & (g.model == m)]["rr"].mean()
+                for b in present
+            ]
             ax.bar(x + j * w, vals, w, label=m)
         ax.set_xticks(x + w * (len(models) - 1) / 2)
         ax.set_xticklabels(present, rotation=0, fontsize=8)
         ax.set_title(ds, fontsize=10)
         ax.set_ylim(0, row_ymax[i // ncols])
         if i % ncols == 0:
-            ax.set_ylabel("MRR")
+            ax.set_ylabel("MRR (×100)")
     for k in range(len(DATASETS), nrows * ncols):
         axes[k // ncols][k % ncols].axis("off")
     handles, labels = axes[0][0].get_legend_handles_labels()
@@ -304,14 +312,14 @@ def plot_fb_pathcount_grouped_bar(long_df):
             vals = []
             for bucket_name in PATH_ORDER:
                 v = g[(g.path_bucket == bucket_name) & (g.model == model)]["rr"]
-                vals.append(np.nan if v.empty else float(v.iloc[0]))
+                vals.append(np.nan if v.empty else MRR_PLOT_SCALE * float(v.iloc[0]))
             ax.bar(x + offset, vals, width=width, label=model, color=colors.get(model))
         ax.set_title(ds)
         ax.set_xticks(x)
         ax.set_xticklabels([PATH_LABEL[b] for b in PATH_ORDER], fontsize=9)
         ax.set_xlabel("Path-count bucket")
         ax.grid(True, axis="y", linestyle="--", linewidth=0.6, alpha=0.45)
-    axes[0].set_ylabel("MRR")
+    axes[0].set_ylabel("MRR (×100)")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(
         handles,
@@ -369,14 +377,14 @@ def plot_fb_cardinality_grouped_bar(long_df):
             vals = []
             for rel_type in CARD_ORDER:
                 v = g[(g.rel_type == rel_type) & (g.model == model)]["rr"]
-                vals.append(np.nan if v.empty else float(v.iloc[0]))
+                vals.append(np.nan if v.empty else MRR_PLOT_SCALE * float(v.iloc[0]))
             ax.bar(x + offset, vals, width=width, label=model, color=colors.get(model))
         ax.set_title(ds)
         ax.set_xticks(x)
         ax.set_xticklabels(CARD_ORDER, rotation=20, ha="right", fontsize=9)
         ax.set_xlabel("Relation cardinality")
         ax.grid(True, axis="y", linestyle="--", linewidth=0.6, alpha=0.45)
-    axes[0].set_ylabel("MRR")
+    axes[0].set_ylabel("MRR (×100)")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(
         handles,
@@ -509,15 +517,15 @@ def main():
     base_only = list(BASELINES)
     # axis 1: undirected
     plot_axis(long_df, "path_bucket", PATH_ORDER, base_only,
-              "MRR by undirected path-count bucket (valid, existing methods)",
+              "MRR (×100) by undirected path-count bucket (valid, existing methods)",
               "diagnostic_pathbucket_mrr_baselines.png")
     # axis 2: relation-aware
     plot_axis(long_df, "relpath_bucket", PATH_ORDER, base_only,
-              "MRR by relation-program bucket (valid, existing methods)",
+              "MRR (×100) by relation-program bucket (valid, existing methods)",
               "diagnostic_relpathbucket_mrr_baselines.png")
     # cardinality
     plot_axis(long_df, "rel_type", CARD_ORDER, base_only,
-              "MRR by relation cardinality (valid, existing methods)",
+              "MRR (×100) by relation cardinality (valid, existing methods)",
               "diagnostic_cardinality_mrr_baselines.png")
 
     print("\n=== valid undirected path-bucket share (%) ===")

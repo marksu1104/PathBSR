@@ -571,6 +571,42 @@ class CorrectnessTests(unittest.TestCase):
         self.assertGreater(final[graph.ent2idx["c"]], before[graph.ent2idx["c"]])
         np.testing.assert_array_equal(after, before)
 
+    def test_proxy_and_path_components_sum_to_local_case_score(self):
+        config = replace(DEFAULT_CONFIG, use_case_gate=False)
+        graph = build_graph(
+            [
+                ("proxy", "r", "proxy_answer"),
+                ("query", "a", "path_answer"),
+            ],
+            config=config,
+        )
+
+        class StubRetriever:
+            @staticmethod
+            def retrieve(head, relation, topk):
+                return [("proxy", 0.75)]
+
+        class StubRuleMiner:
+            @staticmethod
+            def get_relation_rules(relation, topk):
+                return [(("a",), 1.0)]
+
+            @staticmethod
+            def path_answer_weight(relation, path):
+                return 0.5
+
+            @staticmethod
+            def execute_path(head, path):
+                return ("path_answer",)
+
+        ranker = CandidateRanker(graph, StubRetriever(), StubRuleMiner(), config)
+        local_scores = ranker.score_case_paths("query", "r")
+        proxy_scores, path_scores = ranker.score_case_components("query", "r")
+
+        np.testing.assert_allclose(local_scores, proxy_scores + path_scores)
+        self.assertGreater(proxy_scores[graph.ent2idx["proxy_answer"]], 0.0)
+        self.assertGreater(path_scores[graph.ent2idx["path_answer"]], 0.0)
+
     def test_zero_verification_edge_cap_means_unlimited(self):
         config = replace(
             DEFAULT_CONFIG,

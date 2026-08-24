@@ -62,7 +62,8 @@ Run `PYTHONPATH=src .venv/bin/python scripts/run_pathbsr.py --help` for
 experimental flags. The same entry point is also available as
 `PYTHONPATH=src .venv/bin/python -m pathbsr.cli`.
 
-To reproduce the current default test table:
+To reproduce the current default test artifacts, including the five core thesis
+datasets and the supplementary WN18RR comparison:
 
 ```bash
 PYTHONPATH=src .venv/bin/python scripts/run_pathbsr.py \
@@ -86,6 +87,18 @@ PYTHONPATH=src .venv/bin/python scripts/pathbsr_experiments.py
 
 Use `--skip-expensive` only when you want to refresh tables from already
 computed `results/ablation/pathbsr_validation_ablation_metrics.csv` rows.
+
+To validate existing thesis artifacts and derive the shared-protocol main table,
+the separate WN18RR appendix table, and paired-bootstrap intervals without
+rerunning any model:
+
+```bash
+PYTHONPATH=src python3 scripts/thesis_artifacts.py --write --bootstrap-samples 10000
+```
+
+The five core datasets are FB15K-237-10/20/50, NELL23K, and WD-singer.
+WN18RR is supplementary only and is excluded from validation selection,
+ablations, macro averages, and the bootstrap report.
 
 `results/` is intentionally ignored by Git and should be regenerated on each
 machine. `external_predictions/` is also ignored because it can be very large;

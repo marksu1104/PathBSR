@@ -51,6 +51,7 @@ MODEL_COLORS = {
     "TransE": "#1f77b4",
     "TuckER": "#8c564b",
 }
+MRR_PLOT_SCALE = 100.0
 
 RESULTS = ROOT / "results"
 RUNS = RESULTS / "runs"
@@ -220,7 +221,7 @@ def grouped_bar_facets(
     bucket_col: str,
     bucket_order: list[str],
     out_prefix: Path,
-    ylabel: str = "MRR",
+    ylabel: str = "MRR (×100)",
 ) -> None:
     out_prefix.parent.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(2, 3, figsize=(15.5, 7.2), sharey=True)
@@ -234,7 +235,9 @@ def grouped_bar_facets(
             values = []
             for bucket in bucket_order:
                 hit = part[(part[bucket_col] == bucket) & (part["model"] == model)]
-                values.append(float(hit["mrr"].iloc[0]) if len(hit) else np.nan)
+                values.append(
+                    MRR_PLOT_SCALE * float(hit["mrr"].iloc[0]) if len(hit) else np.nan
+                )
             ax.bar(
                 x + offset,
                 values,
@@ -421,11 +424,15 @@ def plot_router_summary(summary: pd.DataFrame) -> None:
     width = 0.19
     fig, ax = plt.subplots(figsize=(12.5, 4.2))
     for i, (label, col, color) in enumerate(metrics):
-        values = [float(summary.loc[summary["dataset"] == dataset, col].iloc[0]) for dataset in DATASETS]
+        values = [
+            MRR_PLOT_SCALE
+            * float(summary.loc[summary["dataset"] == dataset, col].iloc[0])
+            for dataset in DATASETS
+        ]
         ax.bar(x + (i - 1.5) * width, values, width=width, label=label, color=color)
     ax.set_xticks(x)
     ax.set_xticklabels(DATASETS, rotation=20)
-    ax.set_ylabel("Test MRR")
+    ax.set_ylabel("Test MRR (×100)")
     ax.grid(True, axis="y", linestyle="--", linewidth=0.6, alpha=0.45)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.35), ncol=4, frameon=False)
     fig.tight_layout()

@@ -196,6 +196,93 @@ class CandidateRanker:
             self._add_proxy_votes(scores, proxy_votes, proxy_similarity)
         return scores
 
+    def score_case_components(
+        self,
+        head: str,
+        relation: str,
+        topk: Optional[int] = None,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Return Proxy Answer and Path Answer parts of ``score_case_paths``.
+
+        The split mirrors ``_score_rule_library_paths`` exactly: direct proxy
+        answers and path answers share the same per-proxy normalization
+        denominator, so the two returned vectors sum to the local case score.
+        """
+        topk = self.config.topk_proxy if topk is None else int(topk)
+        if self.config.path_mode != "rule_library":
+            raise ValueError(f"Unknown path_mode: {self.config.path_mode}")
+
+        proxy_scores = np.zeros(len(self.graph.all_entities), dtype=np.float32)
+        path_scores = np.zeros(len(self.graph.all_entities), dtype=np.float32)
+        relation_rules = self.rule_miner.get_relation_rules(relation, self.config.rule_library_topk)
+        query_outputs_cache: Dict[Tuple[str, ...], Tuple[str, ...]] = {}
+        gate_heads = (
+            self._gate_heads(relation)
+            if (
+                self.config.use_case_gate
+                and self.config.batched_gate
+                and self.config.path_semantics_mode in {"walk", "legacy"}
+            )
+            else None
+        )
+
+        for proxy_head, proxy_similarity in self.retriever.retrieve(head, relation, topk):
+            proxy_answers = self.graph.out_adj.get(proxy_head, {}).get(relation, set())
+            if not proxy_answers:
+                continue
+
+            path_votes: Dict[str, float] = defaultdict(float)
+            for path, _ in relation_rules:
+                if self.config.use_case_gate:
+                    if gate_heads is not None:
+                        if proxy_head not in gate_heads.get(path, frozenset()):
+                            continue
+                    elif self._local_rule_support(proxy_head, relation, path) <= 0:
+                        continue
+                rule_weight = self.rule_miner.path_answer_weight(relation, path)
+                if rule_weight <= 0:
+                    continue
+                outputs = query_outputs_cache.get(path)
+                if outputs is None:
+                    outputs = self.rule_miner.execute_path(head, path)
+                    query_outputs_cache[path] = outputs
+                if not outputs:
+                    continue
+                for candidate_tail in outputs:
+                    if rule_weight > path_votes[candidate_tail]:
+                        path_votes[candidate_tail] = rule_weight
+
+            proxy_votes: Dict[str, float] = defaultdict(float)
+            for proxy_answer in proxy_answers:
+                proxy_votes[proxy_answer] += 1.0
+
+            combined_votes: Dict[str, float] = defaultdict(float)
+            for candidate_tail, vote in proxy_votes.items():
+                combined_votes[candidate_tail] += vote
+            for candidate_tail, vote in path_votes.items():
+                combined_votes[candidate_tail] += vote
+            if not combined_votes:
+                continue
+            if self.config.proxy_vote_normalization == "max":
+                vote_norm = max(combined_votes.values())
+                if vote_norm <= 0:
+                    continue
+            elif self.config.proxy_vote_normalization == "none":
+                vote_norm = 1.0
+            else:
+                raise ValueError(f"Unknown proxy_vote_normalization: {self.config.proxy_vote_normalization}")
+
+            for candidate_tail, vote in proxy_votes.items():
+                idx = self.graph.ent2idx.get(candidate_tail)
+                if idx is not None:
+                    proxy_scores[idx] += float(proxy_similarity) * float(vote) / vote_norm
+            for candidate_tail, vote in path_votes.items():
+                idx = self.graph.ent2idx.get(candidate_tail)
+                if idx is not None:
+                    path_scores[idx] += float(proxy_similarity) * float(vote) / vote_norm
+
+        return proxy_scores, path_scores
+
     def _local_rule_support(self, proxy_head: str, relation: str, path: Tuple[str, ...]) -> int:
         cache_key = (proxy_head, relation, path)
         if cache_key in self._local_rule_support_cache:
