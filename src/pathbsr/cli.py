@@ -10,17 +10,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-def find_repo_root() -> Path:
-    for candidate in Path(__file__).resolve().parents:
-        if (candidate / "pyproject.toml").is_file() and (candidate / "datasets").is_dir():
-            return candidate
-    raise FileNotFoundError("Could not locate the PathBSR repository root")
-
-
-ROOT = find_repo_root()
-sys.path.insert(0, str(ROOT / "src"))
-
-from pathbsr import DEFAULT_CONFIG, PathBSR, load_dataset_with_audit, remove_train_overlap  # noqa: E402
+from pathbsr import DEFAULT_CONFIG, PathBSR, load_dataset_with_audit, remove_train_overlap
 
 
 def log(message: str) -> None:
